@@ -28,6 +28,17 @@ function lerCorpo(req, limite = 1_000_000) {
 }
 
 const servidor = http.createServer(async (req, res) => {
+  // Qualquer erro inesperado vira uma resposta 500, sem derrubar o servidor
+  try {
+    await atender(req, res);
+  } catch (e) {
+    console.error("Erro ao atender", req.method, req.url, e);
+    if (!res.headersSent) json(res, { erro: "Erro interno" }, 500);
+    else res.end();
+  }
+});
+
+async function atender(req, res) {
   const url = new URL(req.url, "http://localhost");
 
   // Estado ao vivo para a página (Server-Sent Events)
@@ -56,7 +67,9 @@ const servidor = http.createServer(async (req, res) => {
 
   // Arquivos da página
   if (req.method !== "GET" && req.method !== "HEAD") return json(res, { erro: "Método não suportado" }, 405);
-  let rel = decodeURIComponent(url.pathname);
+  let rel;
+  try { rel = decodeURIComponent(url.pathname); }
+  catch { return json(res, { erro: "Caminho inválido" }, 400); }   // ex.: "/%" ou "/%E0%A4%A"
   if (rel === "/") rel = "/index.html";
   const alvo = path.resolve(PUBLIC, "." + rel);
   if (!alvo.startsWith(PUBLIC + path.sep)) return json(res, { erro: "Caminho inválido" }, 403);
@@ -67,7 +80,7 @@ const servidor = http.createServer(async (req, res) => {
   } catch {
     json(res, { erro: "Não encontrado" }, 404);
   }
-});
+}
 
 servidor.on("error", (e) => {
   if (e.code === "EADDRINUSE") console.error(`A porta ${PORT} já está em uso. Rode com outra porta: npm start -- --porta 4322`);

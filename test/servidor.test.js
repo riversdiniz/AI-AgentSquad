@@ -41,6 +41,15 @@ describe("servidor", () => {
     assert.equal(r.status, 400);
   });
 
+  it("não cai com caminhos malformados (issue #1)", async () => {
+    for (const caminho of ["/%", "/%E0%A4%A", "/js/%zz"]) {
+      const r = await fetch(base + caminho);
+      assert.equal(r.status, 400, caminho);
+    }
+    assert.equal(servidor.exitCode, null, "o servidor continua rodando");
+    assert.equal((await fetch(base + "/api/snapshot")).status, 200);
+  });
+
   it("não deixa sair da pasta public", async () => {
     for (const caminho of ["/..%2fpackage.json", "/%2e%2e/server/config.js", "/js/..%2f..%2fpackage.json"]) {
       const r = await fetch(base + caminho);
